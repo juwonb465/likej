@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="2022 개정 통합과학 개념으로 싸우는 서바이벌 게임">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="과학서바이버">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <title>통합과학 서바이버</title>
+  <meta name="claude:search" content="통합과학 서바이버는 2022 개정 통합과학 개념으로 싸우는 뱀파이어 서바이버류 액션 게임입니다. 산업공학·전자공학 지망생 캐릭터를 골라 스테이지를 돌며 이온을 모아 이온 결합으로 강해지고 주기율표를 채우며 몰려오는 적을 자동 공격으로 막고 보스를 쓰러뜨립니다. 레벨업 카드와 퀴즈로 과학 개념을 배우며, 어두운 모눈종이 배경에 네온 색 도형으로 그려집니다.">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="xpbar"><div id="xpfill"></div><span id="lvlabel"></span><span id="elcount"></span></div>
+    <div id="toprow"><span id="timer"></span><span id="kills">처치 0</span></div>
+    <div id="subrow"></div>
+    <div id="bossbar" class="hidden"><div id="bossname"></div><div class="bar"><div id="bossfill"></div></div></div>
+    <div id="slots"></div>
+    <button id="pauseBtn" aria-label="일시정지">Ⅱ</button>
+    <div id="skills"></div>
+    <button id="synthBtn" aria-label="이온 합성실"><span class="flask">⚗</span><span id="synthCount">이온 0</span><span id="synthBadge"></span></button>
+    <div id="hint"><span class="pc"><kbd>WASD</kbd> 이동 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 스킬 · <kbd>E</kbd> 이온 합성 · <kbd>Esc</kbd> 일시정지 — 공격은 자동!</span><span class="touch">화면을 누른 채 끌어서 이동 · 왼쪽 아래: 스킬 · 오른쪽 아래 ⚗: 이온 합성 — 공격은 자동!</span></div>
+    <div id="skillcall"></div>
+    <div id="toast"></div>
+    <div id="banner"></div>
+    <div id="ox"></div>
+  </div>
+
+  <div id="getfx"></div>
+  <div id="screen" class="overlay hidden"></div>
+
+  <script src="data.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
