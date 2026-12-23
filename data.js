@@ -21,7 +21,7 @@ window.GAME_DATA = (function () {
     eliteHp: 20,
     arena: 950, arenaMin: 480,     // 전장 크기(중심에서 경계선까지), 분노로 좁아질 때 최소 크기
     bossCap: 0.045, bossCap1: 0.07, bossOver: 0.1,   // 보스가 1초에 그대로 받는 피해(최대 체력 비율, 1스테이지는 따로), 넘친 피해가 들어가는 비율
-    homeURL: 'https://juwonb465.github.io/science/',   // 앱 설치 페이지(GitHub Pages) 주소
+    homeURL: 'https://juwonb465.github.io/likej/',   // 앱 설치 페이지(GitHub Pages) 주소
     threatEvery: 10, threatMax: 14,   // 10초마다 몹 강화 1단계 (체력 +14%, 공격 +8%, 속도 +3.5%)
     rageAfter: 45, rageEvery: 12, rageMax: 8,   // 보스를 45초 안에 못 잡으면 분노, 이후 12초마다 한 단계씩
   };

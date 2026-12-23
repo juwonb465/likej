@@ -165,7 +165,7 @@
     G.step = step;
     G.sd = Object.assign({}, base, { gim: co.gim[step], last }, co.time ? { time: co.time[step], hpMul: co.hp[step], dmgMul: co.dmg[step], rate: co.rate[step], bossHp: co.boss[step], bossDmg: co.bossDmg[step] } : last ? { time: 7, rate: [1, 7] } : null);
     if (co.hard) { const h = co.hard, b = D.BOSSES[base.boss]; Object.assign(G.sd, { hpMul: G.sd.hpMul * h.hp, dmgMul: G.sd.dmgMul * h.dmg, bossHp: b.hp * h.boss, bossDmg: b.dmg * h.bossDmg }); }   // 확장팩은 전부 더 강함
-    Object.assign(G, { stage: i, ox: null, oxN: 0, elites: 0, open: 0, camp: 0, anchor: null, stormT: 3, stageT: 0, spawnAcc: 0, bossSpawned: false, eliteSpawned: false, hordeWarned: false, hordeT: 0, boss: null,
+    Object.assign(G, { stage: i, ox: null, oxN: 0, oxShow: 0, elites: 0, open: 0, camp: 0, anchor: null, stormT: 3, stageT: 0, spawnAcc: 0, bossSpawned: false, eliteSpawned: false, hordeWarned: false, hordeT: 0, boss: null,
       enemies: [], shots: [], zones: [], ebullets: [], chests: [], gems: [], items: [], texts: [], turrets: [], bolts: [], parts: [] });
     G.p.x = 0; G.p.y = 0; G.p.dash = null; G.p.buffs = {}; G.bossOrb = null;
     Object.assign(G, { rage: 0, bossT: 0, arena: C.arena, arenaTo: C.arena });
@@ -352,7 +352,7 @@
     e.hp -= dmg; e.flash = 0.08;
     if (knock && !e.boss) { const k = e.elite ? knock * 0.3 : knock; e.kx += (nx || 0) * k * 4; e.ky += (ny || 0) * k * 4; }
     if (G.texts.length < (G.enemies.length > 80 ? 16 : 40)) G.texts.push({ x: e.x + rand(-6, 6), y: e.y - e.r, s: Math.round(dmg), t: 0.55, color: crit ? '#fde047' : undefined, size: crit ? 17 : undefined });
-    if (e.boss && G.sd.last && G.oxN < oxAt().length && e.hp <= e.maxHp * oxAt()[G.oxN]) { e.hp = e.maxHp * oxAt()[G.oxN]; G.oxN++; G.oxGo = true; return; }   // 정해진 체력마다 O·X 대결
+    if (e.boss && G.sd.last && G.oxN < oxAt().length && e.hp <= e.maxHp * oxAt()[G.oxN]) { e.hp = e.maxHp * oxAt()[G.oxN]; if (G.oxShow > 0) return; G.oxN++; G.oxGo = true; return; }   // 정해진 체력마다 O·X 대결
     if (e.hp <= 0) kill(e);
   }
   function kill(e) {
@@ -713,6 +713,7 @@
   /* ---------------- 마지막 보스: 각성 + O·X 대결 ---------------- */
   function awaken() {   // 마지막 무대: 체력 완전 회복, 모든 무기가 황금 3단계로, 스킬 쿨타임 초기화
     const p = G.p; G.st = calcStats(); p.hp = G.st.maxHp; p.skillCd = [0, 0, 0];
+    oxHide(); lastHud.oxb = '';
     for (const w of p.weapons) { w.lv = C.maxWeaponLv; w.evo = true; markSeen('v_' + w.id); }
     G.slotsDirty = true; G.flash = 1; G.flashColor = '#fbbf24'; spark(p.x, p.y, '#fbbf24', 60);
     G.oxPool = shuffle(D.OX.slice());
@@ -725,13 +726,15 @@
     e.x = cx; e.y = cy - 235; e.slam = e.windup = e.charge = 0; e.kx = e.ky = 0;
     const q = (G.oxPool && G.oxPool.pop()) || pick(D.OX), low = H < 520 ? 150 : 40;
     G.ox = { q, t: D.COURSES[G.course].oxTime, max: D.COURSES[G.course].oxTime, O: { x: cx - 165, y: cy + low }, X: { x: cx + 165, y: cy + low }, r: 88 };
-    G.shake = 16; G.flash = 0.7; G.flashColor = '#a855f7';
+    G.shake = 16; G.flash = 0.7; G.flashColor = '#a855f7'; lastHud.oxb = '';
     oxPanel(`<span>👑 대마왕의 오개념 공격 ${G.oxN}/${oxAt().length} — 맞으면 ⭕, 틀리면 ❌ 로 달려가세요!</span><b>${esc(q.q)}</b><i id="oxbar"></i>`, '');
   }
   function oxPanel(html, cls) { const el = $('ox'); el.innerHTML = html; el.className = 'show ' + cls; }
   const oxHide = () => { $('ox').className = ''; };
   function oxUpdate(dt) {
-    const o = G.ox, p = G.p, e = G.boss; if (!o) return;
+    const o = G.ox, p = G.p, e = G.boss;
+    if (G.oxShow > 0 && !o) { G.oxShow -= dt; if (G.oxShow <= 0 || (e && e.dead)) { G.oxShow = 0; oxHide(); } }
+    if (!o) return;
     if (!e || e.dead) { G.ox = null; oxHide(); return; }
     o.t -= dt; e.stun = 0.2; p.iframe = Math.max(p.iframe, 0.2);
     setStyle('oxb', $('oxbar'), 'width', Math.max(0, 100 * o.t / o.max).toFixed(0) + '%');
@@ -748,11 +751,10 @@
       p.iframe = 0; damagePlayer(G.st.maxHp * 0.3); for (let i = 0; i < 26; i++) ebullet(e, i * TAU / 26, 190);
       oxPanel(`<span>❌ 틀렸어요! 대마왕의 반격!</span>${tail}`, 'no');
     }
-    clearTimeout(oxTimer); oxTimer = setTimeout(oxHide, 4200);
+    G.oxShow = 4;   // 해설을 4초 보여 줌. 그동안 다음 문제는 나오지 않음
     e.phase = G.oxN >= 2 ? 2 : 1; const look = [['#1b0a2e', '168,85,247'], ['#2a0a18', '244,63,94'], ['#241703', '251,191,36']][Math.min(2, G.oxN - 1)]; G.sd.bg = look[0]; G.sd.grid = look[1];   // 문제마다 무대 색이 바뀜
     e.pt = 1; e.spiral = 0;
   }
-  let oxTimer = null;
   function pushPlayer(v) {
     const p = G.p, b = G.boss; if (!b || p.dash) return;
     const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 1; p.kx = dx / d * v; p.ky = dy / d * v;
@@ -2942,5 +2944,5 @@
   requestAnimationFrame(frame);
 
   // 테스트·디버그용 (브라우저 콘솔에서 사용 가능)
-  window.__game = { buildSkillButtons, draw, get G() { return G; }, get state() { return state; }, newRun, update, openLevelUp, pickOption, openQuiz, answerQuiz, nextStage, startStage, doSynth, openSynth, openPtable, closeSub, save, useSkill, slotView, openField, joinAlly, openSupply, finishCollect: () => { document.getElementById('getfx').dataset.ready = '1'; finishCollect(); } };
+  window.__game = { hurt, buildSkillButtons, draw, get G() { return G; }, get state() { return state; }, newRun, update, openLevelUp, pickOption, openQuiz, answerQuiz, nextStage, startStage, doSynth, openSynth, openPtable, closeSub, save, useSkill, slotView, openField, joinAlly, openSupply, finishCollect: () => { document.getElementById('getfx').dataset.ready = '1'; finishCollect(); } };
 })();

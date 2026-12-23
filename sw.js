@@ -1,6 +1,6 @@
 // 오프라인에서도 실행되도록 파일을 저장해 두는 서비스 워커
 // 인터넷이 되면 항상 최신 파일을 받아오고(네트워크 우선), 안 되면 저장본을 씁니다.
-const CACHE = 'science-survivor-v24';
+const CACHE = 'science-survivor-v25';
 const ASSETS = [
   './', './index.html', './style.css', './data.js', './game.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png',
