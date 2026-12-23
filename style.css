@@ -365,3 +365,8 @@ details.lesson > p, details.lesson > .unit { padding: 0 6px; }
 .course.dlc.on { border-color: #f87171; background: rgba(220,38,38,.16); }
 .dlcinfo { margin: -4px 0 12px; padding: 9px 12px; border-radius: 10px; background: rgba(220,38,38,.12); color: #fecaca; font-size: 13px; line-height: 1.5; }
 .dlcgo { border-color: #f87171; background: rgba(220,38,38,.2); color: #fee2e2; text-align: center; } .dlcgo small { display: block; margin-top: 3px; font-size: 12px; font-weight: 500; }
+
+/* ---------- 화면 설정 ---------- */
+#fps { display: none; position: absolute; right: calc(env(safe-area-inset-right, 0px) + 12px); top: calc(env(safe-area-inset-top, 0px) + 84px); padding: 3px 8px; border-radius: 7px; background: rgba(2,6,23,.7); color: #86efac; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.setrow { margin: 14px 0; } .setrow p { margin: 6px 0 0; font-size: 12.5px; color: #94a3b8; line-height: 1.5; }
+.seg { display: flex; gap: 6px; margin-top: 7px; } .seg button { flex: 1; padding: 11px 6px; border-radius: 10px; border: 2px solid #334155; background: #0f172a; font-weight: 700; } .seg button.on { border-color: #38bdf8; background: rgba(56,189,248,.18); color: #e0f2fe; }

@@ -12,12 +12,14 @@
   const canvas = $('game');
   let ctx = canvas.getContext('2d', { alpha: false });
   let W = 0, H = 0, DPR = 1, ZOOM = 1, quality = 1;
+  const view = { fps: 60, sharp: false, show: false };   // 화면 설정: 프레임(30·60·0=최대), 화질 고정, 프레임 숫자 표시
   let onResize = () => {};
   function resize() {
     W = window.innerWidth; H = window.innerHeight;
     // 그리는 점의 수를 제한 (태블릿은 화면이 촘촘해서 그대로 그리면 렉이 걸림)
     const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    DPR = Math.min(window.devicePixelRatio || 1, 2, Math.max(1, Math.sqrt((touch ? 1.7e6 : 3e6) / Math.max(1, W * H)))) * quality;
+    DPR = Math.min(window.devicePixelRatio || 1, 2, Math.max(1, view.sharp ? 2 : Math.sqrt((touch ? 1.7e6 : 3e6) / Math.max(1, W * H))));
+    DPR = Math.max(Math.min(DPR, 1), DPR * (view.sharp ? 1 : quality));   // 화질을 낮춰도 화면 기본 해상도 밑으로는 안 내려감 (흐릿해지지 않게)
     canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR);
     canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
     ZOOM = Math.max(0.6, Math.min(1.1, Math.min(W, H) / 620));
@@ -33,6 +35,10 @@
     catch (e) { return base(); }
   }
   const save = loadSave();
+  function applyView() {
+    Object.assign(view, { fps: [30, 60, 0].includes(save.fps) ? save.fps : 60, sharp: !!save.sharp, show: !!save.showFps });
+    $('fps').style.display = view.show ? 'block' : 'none'; resize();
+  }
   function persist() { try { localStorage.setItem('isv_save', JSON.stringify(save)); } catch (e) { /* 저장 불가 환경 */ } }
   function markSeen(id) { if (!save.seen[id]) { save.seen[id] = 1; persist(); } }
 
@@ -598,12 +604,15 @@
 
   // 동시에 나올 수 있는 적 수: 화면이 끊기면 줄이고, 여유가 생기면 다시 늘림
   const capMax = () => (isTouch() ? C.maxEnemiesTouch : C.maxEnemies);
-  let liveCap = capMax(), frameAvg = 16, slowT = 0;
+  let liveCap = capMax(), frameAvg = 16, slowT = 0, fastT = 0, upWait = 4000;
   function tuneCap(ms) {
+    if (view.fps === 30) ms /= 2;               // 30프레임으로 정했으면 그 속도가 정상
     if (ms > 200) return;                       // 탭 전환 등으로 멈춘 프레임은 무시
     frameAvg += (ms - frameAvg) * 0.03;
-    slowT = frameAvg > 21 ? slowT + ms : Math.max(0, slowT - ms);
-    if (slowT > 1500 && quality > 0.6) { quality -= 0.15; slowT = 0; frameAvg = 17; resize(); return; }   // 먼저 화질을 살짝 낮춤
+    slowT = frameAvg > 23 ? slowT + ms : Math.max(0, slowT - ms);
+    fastT = frameAvg < 19 ? fastT + ms : 0;
+    if (!view.sharp && slowT > 2500 && quality > 0.81) { quality = Math.max(0.8, quality - 0.1); slowT = fastT = 0; upWait = Math.min(60000, upWait * 2); frameAvg = 17; resize(); return; }   // 계속 끊기면 화질을 살짝 낮춤
+    if (fastT > upWait && quality < 1) { quality = Math.min(1, quality + 0.1); fastT = 0; resize(); return; }   // 괜찮아지면 원래 화질로 되돌림
     if (frameAvg > 27) liveCap = Math.max(110, liveCap - 1.5);                                          // 그래도 끊기면 몹 수를 줄임
     else if (frameAvg < 20) liveCap = Math.min(capMax(), liveCap + 0.5);
   }
@@ -2430,6 +2439,7 @@
         <button class="btn primary" data-act="help">🎮 게임 방법 · 조작법</button>
         <button class="btn" data-act="ptable">📖 원소 도감 (${foundCount()}/${D.ELEMENTS.length})</button>
         <button class="btn" data-act="codex">📘 과학 도감 (${sc.n}/${sc.total})</button>
+        <button class="btn" data-act="settings">⚙ 화면 설정</button>
         <button class="btn danger" data-act="reset">🔄 게임 리셋</button>
       </div>
     </div>${isApp() ? '' : '<button class="dlbtn" data-act="install">📲 앱으로 다운로드</button>'}</div>`);
@@ -2480,6 +2490,15 @@
       <p class="sub">이어하기, 최고 기록, 원소 도감, 과학 도감, 본 퀴즈 기록이 모두 지워져요. 되돌릴 수 없어요.</p>
       <div class="row mid"><button class="btn danger" data-act="resetyes">모두 지우기</button><button class="btn primary" data-act="title">취소</button></div></div>`);
   }
+  // 화면 설정 (시작 화면과 일시정지에서 열림)
+  function showSettings() {
+    const row = (name, key, cur, opts, tip) => `<div class="setrow"><b>${name}</b><div class="seg">${opts.map(([v, t]) => `<button class="${cur === v ? 'on' : ''}" data-act="set" data-k="${key}" data-v="${v}">${t}</button>`).join('')}</div><p>${tip}</p></div>`;
+    showScreen(`<div class="panel slim"><h2>⚙ 화면 설정</h2>
+      ${row('프레임', 'fps', view.fps, [[30, '30'], [60, '60'], [0, '최대']], '30은 배터리를 아끼고 발열을 줄여요. 최대는 더 부드럽지만 기기 화면이 지원하는 만큼만 나와요.')}
+      ${row('화질', 'sharp', view.sharp ? 1 : 0, [[0, '자동'], [1, '항상 선명']], '자동은 렉이 걸리면 잠깐 낮췄다가 되돌려요. 항상 선명은 화질을 지키지만 렉이 생길 수 있어요.')}
+      ${row('프레임 숫자', 'showFps', view.show ? 1 : 0, [[0, '숨기기'], [1, '보이기']], '지금 1초에 몇 번 그리는지 화면에 보여 줘요.')}
+      <div class="row mid"><button class="btn primary" data-act="${G ? 'backpause' : 'title'}">돌아가기</button></div></div>`);
+  }
   // 게임 중 리셋: 이 판만 다시 할지, 기록까지 지울지 고름
   function askReset() {
     showScreen(`<div class="panel slim center"><h2>🔄 게임을 리셋할까요?</h2>
@@ -2488,8 +2507,9 @@
       <div class="row mid"><button class="btn primary" data-act="start" data-sure="1" data-id="${G.ch.id}">1스테이지부터 다시</button><button class="btn danger" data-act="resetyes">모두 지우기</button><button class="btn" data-act="backpause">취소</button></div></div>`);
   }
   function resetAll() {
+    const keep = { fps: save.fps, sharp: save.sharp, showFps: save.showFps };   // 화면 설정은 남김
     for (const k in save) delete save[k];
-    Object.assign(save, { seen: {}, best: {}, elements: {}, compounds: {}, cp: null, tutorial: false });
+    Object.assign(save, keep, { seen: {}, best: {}, elements: {}, compounds: {}, cp: null, tutorial: false });
     persist(); showTitle();
   }
   // 앱 설치 안내: 브라우저가 지원하면 바로 설치 창, 아니면 기기에 맞는 방법을 보여 줌
@@ -2807,7 +2827,7 @@
       showScreen(`<div class="panel">
         <h2>Ⅱ 일시정지</h2>
         <p class="sub">STAGE ${G.step + 1} · ${esc(stageDef().name)}</p>
-        <div class="row"><button class="btn primary" data-act="resume">계속하기</button><button class="btn danger" data-act="askreset">🔄 게임 리셋</button></div>
+        <div class="row"><button class="btn primary" data-act="resume">계속하기</button><button class="btn" data-act="settings">⚙ 화면 설정</button><button class="btn danger" data-act="askreset">🔄 게임 리셋</button></div>
         <h3>내 스킬 <small>통합과학 → 전공 연결</small></h3>
         ${skillsHTML({ skills: G.slots.map((s, i) => slotView(i)).filter(Boolean) })}
         ${G.allies.length ? `<p class="sub">동료: ${G.allies.map((a) => `${esc(D.ALLIES[a.id].name)} Lv.${a.lv}`).join(', ')}</p>` : ''}
@@ -2871,6 +2891,8 @@
     else if (act === 'course') { save.course = b.dataset.c; persist(); const y = screen.scrollTop; showTitle(); screen.scrollTop = y; }
     else if (act === 'resetyes') resetAll();
     else if (act === 'askreset') askReset();
+    else if (act === 'settings') showSettings();
+    else if (act === 'set') { save[b.dataset.k] = +b.dataset.v; persist(); quality = 1; slowT = fastT = 0; upWait = 4000; applyView(); showSettings(); }
     else if (act === 'backpause') { state = 'play'; togglePause(); }
     else if (act === 'copyurl') copyURL(b);
     else if (act === 'start') { if (!save.tutorial) showTutorial(b.dataset.id); else newRun(b.dataset.id); }
@@ -2929,20 +2951,22 @@
 
   /* ---------- 메인 루프 ---------- */
   let lastTime = performance.now();
-  let lastDraw = 0, lastHUD = 0, drawnState = '';
+  let fpsN = 0, fpsT = 0, lastDraw = 0, lastHUD = 0, drawnState = '';
   function frame(now) {
     requestAnimationFrame(frame);
-    if (now - lastTime < 10.5) return;   // 120Hz 화면에서도 60번만 그려 발열과 렉을 줄임
+    if (now - lastTime < (view.fps === 30 ? 27.5 : view.fps === 60 ? 10.5 : 0)) return;   // 화면 설정에서 고른 프레임까지만 그림
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     if (state === 'play') tuneCap(now - lastTime);
     lastTime = now;
-    if (state === 'play') update(dt);
+    if (state === 'play') { if (dt > 0.024) { update(dt / 2); if (state === 'play') update(dt / 2); } else update(dt); }   // 프레임이 낮아도 게임 속도와 판정은 같게
+    if (view.show) { fpsN++; if (now - fpsT >= 500) { $('fps').textContent = Math.round(fpsN * 1000 / (now - fpsT)) + ' FPS'; fpsN = 0; fpsT = now; } }
     if (state === 'play' || state !== drawnState || now - lastDraw > (state === 'title' ? 50 : 250)) { draw(now); lastDraw = now; drawnState = state; }
     if (G && state !== 'title' && (now - lastHUD > 100 || G.slotsDirty)) { lastHUD = now; updateHUD(); }
   }
+  applyView();
   showTitle();
   requestAnimationFrame(frame);
 
   // 테스트·디버그용 (브라우저 콘솔에서 사용 가능)
-  window.__game = { hurt, buildSkillButtons, draw, get G() { return G; }, get state() { return state; }, newRun, update, openLevelUp, pickOption, openQuiz, answerQuiz, nextStage, startStage, doSynth, openSynth, openPtable, closeSub, save, useSkill, slotView, openField, joinAlly, openSupply, finishCollect: () => { document.getElementById('getfx').dataset.ready = '1'; finishCollect(); } };
+  window.__game = { frame, tuneCap, get dpr() { return DPR; }, hurt, buildSkillButtons, draw, get G() { return G; }, get state() { return state; }, newRun, update, openLevelUp, pickOption, openQuiz, answerQuiz, nextStage, startStage, doSynth, openSynth, openPtable, closeSub, save, useSkill, slotView, openField, joinAlly, openSupply, finishCollect: () => { document.getElementById('getfx').dataset.ready = '1'; finishCollect(); } };
 })();
